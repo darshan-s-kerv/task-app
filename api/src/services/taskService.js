@@ -1,22 +1,28 @@
-import { initialTasks } from "./data/index.js";
+import { tasks } from "../data/index.js";
+import { ApiError } from "../errors/apiError.js";
 
-let tasks = initialTasks.map(task => ({ ...task }));
+let initialTasks = tasks.map(task => ({ ...task }));
 
 const validStatuses = new Set(["Pending", "Completed"]);
 
-function validateTask(title, description, status) {
-    if (typeof title !== "string" || !title.trim()) {
-        throw new Error("Title is required.");
-    }
-    if (typeof description !== "string" || !title.trim()) {
-        throw new Error("Description must be text.");
-    }
+function validateStatus(status) {
     if (!validStatuses.has(status)) {
-        throw new Error("Status must be Pending or Completed.");
+        throw new ApiError(400, "Status must be Pending or Completed.");
     }
 }
 
-export async function createTask(title, description = "", status = "Pending") {
+function validateTask(title, description, status) {
+    if (typeof title !== "string" || !title.trim()) {
+        throw new ApiError(400, "Title is required.");
+    }
+    if (typeof description !== "string" || !description.trim()) {
+        throw new ApiError(400, "Description must be text.");
+    }
+
+    validateStatus(status);
+}
+
+export function createTask(title, description = "", status = "Pending") {
     validateTask(title, description, status);
     const id = crypto.randomUUID();
     const task = { id, title: title.trim(), description: description.trim(), status };
@@ -27,23 +33,30 @@ export function getTasks() {
     return tasks;
 }
 
-export async function getTasksByStatus(statusFilter) {
+export function getTasksByStatus(statusFilter) {
+    validateStatus(statusFilter);
     return tasks
         .filter(task => task.status === statusFilter)
 }
 
-export async function updateTask(id, title, description = "", status = "Pending") {
+export function getTaskById(id) {
+    const taskIndex = tasks.findIndex(task => task.id === id);
+    if (taskIndex === -1) {
+        throw new ApiError(404, `Task with id ${id} not found.`);
+    }
+
+    return { task: tasks[taskIndex], index: taskIndex };
+}
+
+export function updateTask(task, title, description, status) {
     validateTask(title, description, status);
-    const task = tasks.find(item => item.id === id);
     task.title = title.trim();
     task.description = description.trim();
     task.status = status;
 }
 
-export async function deleteTask(id) {
-    const index = tasks.findIndex(task => task.id === id);
-    const [deleted] = tasks.splice(index, 1);
-    return deleted
+export async function deleteTask(index) {
+    tasks.splice(index, 1);
 }
 
 export async function setTaskStatus(ids, status) {
@@ -52,12 +65,10 @@ export async function setTaskStatus(ids, status) {
             task.status = status;
         }
     });
-
-    return getTasks();
 }
 
-export function deleteTasks(ids) {
-    tasks = tasks.filter(task => !ids.includes(task.id));
+export function deleteTasks(indexes) {
+    tasks = tasks.filter((_, i) => !indexes.includes(i));
 }
 
 export function resetTasks() {

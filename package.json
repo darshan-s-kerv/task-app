@@ -1,0 +1,7 @@
+{
+    "scripts": {
+        "dev:api": "pnpm --dir api dev",
+        "dev:add": "pnpm --dir api add",
+        "start:api": "pnpm --dir api start"
+    }
+}

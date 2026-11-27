@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { tasksRouter } from './routers/tasksRouter.js';
 import dotenv from 'dotenv';
+import morgan from 'morgan';
 
 dotenv.config();
 
@@ -16,8 +17,17 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cors({
   origin: process.env.CORS_ORIGIN_URL,
 }));
+app.use(morgan('dev'));
 
 app.use('/api/tasks', tasksRouter);
+
+app.use((err, _req, res, _next) => {
+  const statusCode = err.statusCode || 500;
+
+  res.status(statusCode).json({
+    message: err.message || "Internal Server Error"
+  });
+});
 
 const PORT = process.env.PORT || 3000;
 
