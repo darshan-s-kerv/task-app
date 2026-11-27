@@ -1,356 +1,361 @@
-import './style.css'
-import {
-	createTask,
-	getTasks,
-	updateTask,
-	deleteTask,
-	setTaskStatus,
-	deleteTasks,
-	resetTasks,
-	getCounts,
-	search
-} from './taskService.js'
+const API_URL = `${import.meta.env.VITE_API_URL}/api/tasks`
 
-const taskForm = document.querySelector('#task-form')
-taskForm.noValidate = true
-const formHeading = document.querySelector('#form-heading')
-const titleInput = document.querySelector('#title')
-const descriptionInput = document.querySelector('#description')
-const statusSelect = document.querySelector('#status')
-const submitButton = taskForm.querySelector('button[type="submit"]')
-const cancelButton = document.querySelector('#cancel-edit')
-const formError = taskForm.querySelector('.form-error')
-const totalCount = document.querySelector('#total-count')
-const pendingCount = document.querySelector('#pending-count')
-const completedCount = document.querySelector('#completed-count')
-const searchInput = document.querySelector('#search')
-const statusFilter = document.querySelector('#status-filter')
-const sortSelect = document.querySelector('#sort')
-const applyButton = document.querySelector('#apply-filter')
-const selectionCount = document.querySelector('#selection-count')
-const completeSelected = document.querySelector('#complete-selected')
-const reopenSelected = document.querySelector('#reopen-selected')
-const deleteSelected = document.querySelector('#delete-selected')
-const tableError = document.querySelector('.table-error')
-const selectAll = document.querySelector('#select-all')
-const tbody = document.querySelector('#task-table-body')
-
-let editingId = null
-const selectedIds = new Set()
-let activeQuery = ''
-let activeStatus = 'All'
-let activeSort = 'Newest'
-
-function el(tag, className, text) {
-	const element = document.createElement(tag)
-	if (className) element.className = className
-	if (text !== undefined) element.textContent = text
-	return element
+const elements = {
+	form: document.querySelector('#task-form'),
+	formHeading: document.querySelector('#form-heading'),
+	title: document.querySelector('#title'),
+	description: document.querySelector('#description'),
+	status: document.querySelector('#status'),
+	formError: document.querySelector('.form-error'),
+	cancelEdit: document.querySelector('#cancel-edit'),
+	search: document.querySelector('#search'),
+	statusFilter: document.querySelector('#status-filter'),
+	sort: document.querySelector('#sort'),
+	applyFilter: document.querySelector('#apply-filter'),
+	tableBody: document.querySelector('#task-table-body'),
+	tableError: document.querySelector('.table-error'),
+	selectAll: document.querySelector('#select-all'),
+	selectionCount: document.querySelector('#selection-count'),
+	totalCount: document.querySelector('#total-count'),
+	pendingCount: document.querySelector('#pending-count'),
+	completedCount: document.querySelector('#completed-count'),
+	completeSelected: document.querySelector('#complete-selected'),
+	reopenSelected: document.querySelector('#reopen-selected'),
+	deleteSelected: document.querySelector('#delete-selected')
 }
 
-function renderCounts() {
-	const totals = getCounts()
-	totalCount.textContent = String(totals.total)
-	pendingCount.textContent = String(totals.pending)
-	completedCount.textContent = String(totals.completed)
+let editingTaskId = null
+let loadedTasks = []
+let visibleTasks = []
+const selectedTaskIds = new Set()
+
+async function request(path = '', options = {}) {
+	let response
+
+	try {
+		response = await fetch(`${API_URL}${path}`, {
+			...options,
+			headers: {
+				...(options.body ? { 'Content-Type': 'application/json' } : {}),
+				...options.headers
+			}
+		})
+	} catch {
+		throw new Error('Unable to connect to the task service. Please try again.')
+	}
+
+	const result = await response.json().catch(() => ({}))
+	if (!response.ok) {
+		throw new Error(result.message || `Request failed (${response.status}).`)
+	}
+
+	return result
 }
 
-function getVisibleTasks() {
-	let visible = getTasks().filter(
-		(task) =>
-			search(activeQuery, task.title, task.description) &&
-			(activeStatus === 'All' || task.status === activeStatus)
-	)
-	if (activeSort === 'Newest')
-		visible.sort((a, b) => b.id - a.id || b.id - a.id)
-	if (activeSort === 'Oldest') visible.sort((a, b) => a.id - b.id)
-	if (activeSort === 'Title') {
-		visible.sort(
-			(a, b) =>
-				a.title.localeCompare(b.title, undefined, {
-					sensitivity: 'base'
-				}) || a.id - b.id
+function showError(element, message = '') {
+	element.textContent = message
+}
+
+function setFormMode(task = null) {
+	editingTaskId = task?.id ?? null
+	elements.formHeading.textContent = task ? 'Edit task' : 'Add task'
+	elements.form.querySelector('button[type="submit"]').textContent = task
+		? 'Save changes'
+		: 'Add task'
+	elements.cancelEdit.hidden = !task
+
+	if (task) {
+		elements.title.value = task.title
+		elements.description.value = task.description
+		elements.status.value = task.status
+	} else {
+		elements.form.reset()
+	}
+}
+
+function updateSelectionSummary() {
+	const selectedCount = selectedTaskIds.size
+	elements.selectionCount.textContent = `${selectedCount} task${selectedCount === 1 ? '' : 's'} selected`
+
+	const visibleSelectedCount = visibleTasks.filter((task) =>
+		selectedTaskIds.has(task.id)
+	).length
+	elements.selectAll.checked =
+		visibleTasks.length > 0 && visibleSelectedCount === visibleTasks.length
+	elements.selectAll.indeterminate =
+		visibleSelectedCount > 0 && visibleSelectedCount < visibleTasks.length
+}
+
+function sortTasks(tasks) {
+	const sortBy = elements.sort.value
+	const sortedTasks = [...tasks]
+
+	if (sortBy === 'Title') {
+		return sortedTasks.sort((first, second) =>
+			first.title.localeCompare(second.title)
 		)
 	}
-	return visible
-}
 
-function pruneSelection() {
-	const existingIds = new Set(getTasks().map((task) => task.id))
-	const visibleIds = new Set(getVisibleTasks().map((task) => task.id))
-	for (const id of [...selectedIds]) {
-		if (!existingIds.has(id) || !visibleIds.has(id)) selectedIds.delete(id)
+	if (sortBy === 'Newest') {
+		return sortedTasks.reverse()
 	}
+
+	return sortedTasks
 }
 
-function updateSelectionBar(visibleTasks) {
-	selectionCount.textContent = `${selectedIds.size} task${selectedIds.size === 1 ? '' : 's'} selected`
-	const allVisibleSelected =
-		visibleTasks.length > 0 &&
-		visibleTasks.every((task) => selectedIds.has(task.id))
-	selectAll.checked = allVisibleSelected
-	selectAll.indeterminate =
-		!allVisibleSelected && visibleTasks.some((task) => selectedIds.has(task.id))
-}
+function renderTasks(tasks) {
+	visibleTasks = sortTasks(tasks)
+	elements.tableBody.replaceChildren()
 
-function renderTable() {
-	pruneSelection()
-	const visibleTasks = getVisibleTasks()
-	tbody.replaceChildren()
-
-	if (!visibleTasks.length) {
+	if (visibleTasks.length === 0) {
 		const row = document.createElement('tr')
 		const cell = document.createElement('td')
-		cell.colSpan = 4
 		cell.className = 'empty-state'
+		cell.colSpan = 4
 		cell.textContent = 'No tasks found.'
 		row.append(cell)
-		tbody.append(row)
-	} else {
-		visibleTasks.forEach((task) => {
-			const row = document.createElement('tr')
-			row.dataset.id = String(task.id)
-
-			const checkCell = el('td', 'check-column')
-			const checkbox = document.createElement('input')
-			checkbox.type = 'checkbox'
-			checkbox.dataset.action = 'select'
-			checkbox.dataset.id = String(task.id)
-			checkbox.checked = selectedIds.has(task.id)
-			checkCell.append(checkbox)
-
-			const taskCell = el('td', 'task-cell')
-			taskCell.append(el('strong', '', `#${task.id} ${task.title}`))
-			if (task.description) taskCell.append(el('span', '', task.description))
-
-			const statusCell = el('td', '')
-			const statusBadge = el(
-				'span',
-				`status-badge ${task.status.toLowerCase()}`,
-				task.status
-			)
-			statusCell.append(statusBadge)
-
-			const actionsCell = el('td', 'row-actions')
-			const editButton = el('button', 'text-button', 'Edit')
-			editButton.type = 'button'
-			editButton.dataset.action = 'edit'
-			editButton.dataset.id = String(task.id)
-			const toggleButton = el(
-				'button',
-				'text-button',
-				task.status === 'Completed' ? 'Reopen' : 'Complete'
-			)
-			toggleButton.type = 'button'
-			toggleButton.dataset.action = 'toggle'
-			toggleButton.dataset.id = String(task.id)
-			const deleteButton = el('button', 'text-button', 'Delete')
-			deleteButton.type = 'button'
-			deleteButton.dataset.action = 'delete'
-			deleteButton.dataset.id = String(task.id)
-			actionsCell.append(
-				editButton,
-				el('span', 'action-separator', '·'),
-				toggleButton,
-				el('span', 'action-separator', '·'),
-				deleteButton
-			)
-			row.append(checkCell, taskCell, statusCell, actionsCell)
-			tbody.append(row)
-		})
-	}
-	updateSelectionBar(visibleTasks)
-}
-
-function renderAll() {
-	renderCounts()
-	renderTable()
-}
-
-function resetForm() {
-	editingId = null
-	taskForm.reset()
-	statusSelect.value = 'Pending'
-	formHeading.textContent = 'Add task'
-	submitButton.textContent = 'Add task'
-	cancelButton.hidden = true
-	formError.textContent = ''
-	titleInput.removeAttribute('aria-invalid')
-}
-
-function showFormError(message) {
-	formError.textContent = message
-	titleInput.setAttribute('aria-invalid', 'true')
-}
-
-taskForm.addEventListener('submit', async (event) => {
-	event.preventDefault()
-	const title = titleInput.value.trim()
-	const description = descriptionInput.value.trim()
-	const status = statusSelect.value
-	if (!title) {
-		showFormError('Title is required and cannot be blank.')
-		titleInput.focus()
+		elements.tableBody.append(row)
+		updateSelectionSummary()
 		return
 	}
-	if (!['Pending', 'Completed'].includes(status)) {
-		showFormError('Status must be Pending or Completed.')
-		return
+
+	for (const task of visibleTasks) {
+		const row = document.createElement('tr')
+		const checkboxCell = document.createElement('td')
+		const checkbox = document.createElement('input')
+		checkbox.type = 'checkbox'
+		checkbox.className = 'task-select'
+		checkbox.dataset.id = task.id
+		checkbox.checked = selectedTaskIds.has(task.id)
+		checkbox.setAttribute('aria-label', `Select ${task.title}`)
+		checkboxCell.append(checkbox)
+
+		const taskCell = document.createElement('td')
+		taskCell.className = 'task-cell'
+		const title = document.createElement('strong')
+		title.textContent = task.title
+		const description = document.createElement('span')
+		description.textContent = task.description
+		taskCell.append(title, description)
+
+		const statusCell = document.createElement('td')
+		const badge = document.createElement('span')
+		badge.className = `status-badge${task.status === 'Completed' ? ' completed' : ''}`
+		badge.textContent = task.status
+		statusCell.append(badge)
+
+		const actionsCell = document.createElement('td')
+		actionsCell.className = 'row-actions'
+		const editButton = document.createElement('button')
+		editButton.type = 'button'
+		editButton.className = 'text-button'
+		editButton.dataset.action = 'edit'
+		editButton.dataset.id = task.id
+		editButton.textContent = 'Edit'
+		const separator = document.createElement('span')
+		separator.className = 'action-separator'
+		separator.textContent = '|'
+		const deleteButton = document.createElement('button')
+		deleteButton.type = 'button'
+		deleteButton.className = 'text-button'
+		deleteButton.dataset.action = 'delete'
+		deleteButton.dataset.id = task.id
+		deleteButton.textContent = 'Delete'
+		actionsCell.append(editButton, separator, deleteButton)
+
+		row.append(checkboxCell, taskCell, statusCell, actionsCell)
+		elements.tableBody.append(row)
 	}
+
+	updateSelectionSummary()
+}
+
+async function loadTasks() {
+	showError(elements.tableError)
+	const query = elements.search.value.trim()
+	const status = elements.statusFilter.value
+	const path = query
+		? `/search?query=${encodeURIComponent(query)}`
+		: status !== 'All'
+			? `?status=${encodeURIComponent(status)}`
+			: ''
+
 	try {
-		if (editingId === null) {
-			await createTask(title, description, status)
-		} else {
-			await updateTask(editingId, title, description, status)
+		const [tasks, counts] = await Promise.all([
+			request(path),
+			request('/count')
+		])
+
+		if (!Array.isArray(tasks)) {
+			throw new Error('The task service returned an invalid task list.')
 		}
-		tableError.textContent = ''
-		resetForm()
-		renderAll()
+
+		const filteredTasks =
+			query && status !== 'All'
+				? tasks.filter((task) => task.status === status)
+				: tasks
+		loadedTasks = filteredTasks
+		const currentTaskIds = new Set(tasks.map((task) => task.id))
+		for (const id of selectedTaskIds) {
+			if (!currentTaskIds.has(id) && !query && status === 'All') {
+				selectedTaskIds.delete(id)
+			}
+		}
+
+		elements.totalCount.textContent = counts.total
+		elements.pendingCount.textContent = counts.pending
+		elements.completedCount.textContent = counts.completed
+		renderTasks(filteredTasks)
 	} catch (error) {
-		showFormError(error.message)
+		showError(elements.tableError, error.message)
+	}
+}
+
+elements.form.addEventListener('submit', async (event) => {
+	event.preventDefault()
+	showError(elements.formError)
+
+	const title = elements.title.value.trim()
+	const description = elements.description.value.trim()
+	const status = elements.status.value
+
+	if (!title) {
+		showError(elements.formError, 'Title is required.')
+		elements.title.focus()
+		return
+	}
+	if (!description) {
+		showError(elements.formError, 'Description is required.')
+		elements.description.focus()
+		return
+	}
+
+	const task = { title, description, status }
+	try {
+		if (editingTaskId) {
+			await request(`/${encodeURIComponent(editingTaskId)}`, {
+				method: 'PATCH',
+				body: JSON.stringify(task)
+			})
+		} else {
+			await request('', {
+				method: 'POST',
+				body: JSON.stringify(task)
+			})
+		}
+
+		setFormMode()
+		await loadTasks()
+	} catch (error) {
+		showError(elements.formError, error.message)
 	}
 })
 
-cancelButton.addEventListener('click', resetForm)
-
-applyButton.addEventListener('click', () => {
-	activeQuery = searchInput.value.trim()
-	activeStatus = statusFilter.value
-	activeSort = sortSelect.value
-	selectedIds.clear()
-	tableError.textContent = ''
-	renderAll()
+elements.cancelEdit.addEventListener('click', () => {
+	showError(elements.formError)
+	setFormMode()
 })
 
-tbody.addEventListener('change', (event) => {
-	const target = event.target
-	if (target.matches('input[data-action="select"]')) {
-		const id = Number(target.dataset.id)
-		if (target.checked) selectedIds.add(id)
-		else selectedIds.delete(id)
-		tableError.textContent = ''
-		renderTable()
+elements.applyFilter.addEventListener('click', loadTasks)
+elements.search.addEventListener('keydown', (event) => {
+	if (event.key === 'Enter') {
+		event.preventDefault()
+		loadTasks()
 	}
 })
+elements.sort.addEventListener('change', () => {
+	renderTasks(loadedTasks)
+})
 
-selectAll.addEventListener('change', () => {
-	const visibleTasks = getVisibleTasks()
-	if (selectAll.checked) {
-		visibleTasks.forEach((task) => selectedIds.add(task.id))
+elements.tableBody.addEventListener('change', (event) => {
+	if (!event.target.matches('.task-select')) return
+
+	if (event.target.checked) {
+		selectedTaskIds.add(event.target.dataset.id)
 	} else {
-		visibleTasks.forEach((task) => selectedIds.delete(task.id))
+		selectedTaskIds.delete(event.target.dataset.id)
 	}
-	tableError.textContent = ''
-	renderTable()
+	updateSelectionSummary()
 })
 
-tbody.addEventListener('click', async (event) => {
+elements.selectAll.addEventListener('change', () => {
+	for (const task of visibleTasks) {
+		if (elements.selectAll.checked) {
+			selectedTaskIds.add(task.id)
+		} else {
+			selectedTaskIds.delete(task.id)
+		}
+	}
+	renderTasks(loadedTasks)
+})
+
+elements.tableBody.addEventListener('click', async (event) => {
 	const button = event.target.closest('button[data-action]')
 	if (!button) return
-	const id = Number(button.dataset.id)
-	if (!Number.isInteger(id) || id <= 0) {
-		tableError.textContent = 'Invalid task ID.'
+
+	const task = visibleTasks.find((item) => item.id === button.dataset.id)
+	if (!task) return
+
+	showError(elements.tableError)
+	if (button.dataset.action === 'edit') {
+		showError(elements.formError)
+		setFormMode(task)
+		elements.title.focus()
 		return
 	}
-	const action = button.dataset.action
 
-	if (action === 'edit') {
-		const task = getTasks().find((item) => item.id === id)
-		if (!task) {
-			tableError.textContent = 'Task not found.'
-			return
-		}
-		editingId = id
-		titleInput.value = task.title
-		descriptionInput.value = task.description
-		statusSelect.value = task.status
-		formHeading.textContent = 'Edit task'
-		submitButton.textContent = 'Save changes'
-		cancelButton.hidden = false
-		formError.textContent = ''
-		titleInput.focus()
-	}
-
-	if (action === 'toggle') {
-		const task = getTasks().find((item) => item.id === id)
-		if (!task) {
-			tableError.textContent = 'Task not found.'
-			return
-		}
-		try {
-			const nextStatus = task.status === 'Completed' ? 'Pending' : 'Completed'
-			await setTaskStatus([id], nextStatus)
-			if (editingId === id) statusSelect.value = nextStatus
-			tableError.textContent = ''
-			renderAll()
-		} catch (error) {
-			tableError.textContent = error.message
-		}
-	}
-
-	if (action === 'delete') {
-		if (!window.confirm('Delete this task?')) return
-		try {
-			await deleteTask(id)
-			selectedIds.delete(id)
-			if (editingId === id) resetForm()
-			tableError.textContent = ''
-			renderAll()
-		} catch (error) {
-			tableError.textContent = error.message
-		}
+	try {
+		await request(`/${encodeURIComponent(task.id)}`, { method: 'DELETE' })
+		selectedTaskIds.delete(task.id)
+		if (editingTaskId === task.id) setFormMode()
+		await loadTasks()
+	} catch (error) {
+		showError(elements.tableError, error.message)
 	}
 })
 
-async function runBulk(status) {
-	const ids = [...selectedIds]
-	if (!ids.length) {
-		tableError.textContent = 'Select at least one task.'
+async function updateSelectedTasks(status) {
+	if (selectedTaskIds.size === 0) {
+		showError(elements.tableError, 'Select at least one task first.')
 		return
 	}
-	if (ids.some((id) => !Number.isInteger(id) || id <= 0)) {
-		tableError.textContent = 'Invalid bulk task selection.'
-		return
-	}
+
+	showError(elements.tableError)
 	try {
-		await setTaskStatus(ids, status)
-		selectedIds.clear()
-		tableError.textContent = ''
-		if (editingId !== null) {
-			const editedTask = getTasks().find((task) => task.id === editingId)
-			if (editedTask) statusSelect.value = editedTask.status
-			else resetForm()
-		}
-		renderAll()
+		await request('/bulk-status', {
+			method: 'PATCH',
+			body: JSON.stringify({ ids: [...selectedTaskIds], status })
+		})
+		selectedTaskIds.clear()
+		await loadTasks()
 	} catch (error) {
-		tableError.textContent = error.message
+		showError(elements.tableError, error.message)
 	}
 }
 
-completeSelected.addEventListener('click', () => runBulk('Completed'))
-reopenSelected.addEventListener('click', () => runBulk('Pending'))
-deleteSelected.addEventListener('click', async () => {
-	const ids = [...selectedIds]
-	if (!ids.length) {
-		tableError.textContent = 'Select at least one task.'
+elements.completeSelected.addEventListener('click', () =>
+	updateSelectedTasks('Completed')
+)
+elements.reopenSelected.addEventListener('click', () =>
+	updateSelectedTasks('Pending')
+)
+elements.deleteSelected.addEventListener('click', async () => {
+	if (selectedTaskIds.size === 0) {
+		showError(elements.tableError, 'Select at least one task first.')
 		return
 	}
-	if (ids.some((id) => !Number.isInteger(id) || id <= 0)) {
-		tableError.textContent = 'Invalid bulk task selection.'
-		return
-	}
-	if (!window.confirm('Delete selected tasks?')) return
+
+	showError(elements.tableError)
 	try {
-		deleteTasks(ids)
-		ids.forEach((id) => selectedIds.delete(id))
-		if (editingId !== null && !getTasks().some((task) => task.id === editingId))
-			resetForm()
-		tableError.textContent = ''
-		renderAll()
+		await request('/bulk', {
+			method: 'DELETE',
+			body: JSON.stringify({ ids: [...selectedTaskIds] })
+		})
+		selectedTaskIds.clear()
+		await loadTasks()
 	} catch (error) {
-		tableError.textContent = error.message
+		showError(elements.tableError, error.message)
 	}
 })
 
-window.addEventListener('beforeunload', resetTasks)
-renderAll()
+loadTasks()
