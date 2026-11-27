@@ -18,16 +18,10 @@ tasksRouter.get('/', (req, res) => {
 	const { status } = req.query
 
 	if (status) {
-		return res.json({
-			tasks: getTasksByStatus(status),
-			...getCounts()
-		})
+		return res.json(getTasksByStatus(status))
 	}
 
-	return res.json({
-		tasks: getTasks(),
-		...getCounts()
-	})
+	return res.json(getTasks())
 })
 
 tasksRouter.get('/search', (req, res) => {
@@ -43,6 +37,10 @@ tasksRouter.get('/search', (req, res) => {
 tasksRouter.get('/reset', (_req, res) => {
 	resetTasks()
 	res.json({ message: 'Tasks reset' })
+})
+
+tasksRouter.get('/count', (_req, res) => {
+	res.json(getCounts())
 })
 
 tasksRouter.post('/', (req, res) => {
