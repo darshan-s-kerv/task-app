@@ -1,7 +1,11 @@
 {
-    "scripts": {
-        "dev:api": "pnpm --dir api dev",
-        "dev:add": "pnpm --dir api add",
-        "start:api": "pnpm --dir api start"
-    }
+	"scripts": {
+		"dev:api": "pnpm --dir api dev",
+		"dev:add": "pnpm --dir api add",
+		"start:api": "pnpm --dir api start",
+		"format": "prettier --write ."
+	},
+	"devDependencies": {
+		"prettier": "^3.10.1"
+	}
 }

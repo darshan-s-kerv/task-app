@@ -1,98 +1,110 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="stylesheet" href="/src/style.css" />
-    <title>tasks-project-html</title>
-  </head>
-  <body>
-    <div id="app">
-      <header class="app-header">
-        <h1>Task Manager</h1>
-      </header>
+	<head>
+		<meta charset="UTF-8" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<link rel="stylesheet" href="/src/style.css" />
+		<title>tasks-project-html</title>
+	</head>
+	<body>
+		<div id="app">
+			<header class="app-header">
+				<h1>Task Manager</h1>
+			</header>
 
-      <main class="app-main">
-        <section class="panel form-panel">
-          <h2 id="form-heading">Add task</h2>
-          <form id="task-form" novalidate>
-            <label for="title">Title</label>
-            <input id="title" name="title" placeholder="Enter task title" />
+			<main class="app-main">
+				<section class="panel form-panel">
+					<h2 id="form-heading">Add task</h2>
+					<form id="task-form" novalidate>
+						<label for="title">Title</label>
+						<input id="title" name="title" placeholder="Enter task title" />
 
-            <label for="description">Description</label>
-            <input id="description" name="description" placeholder="Enter description" />
+						<label for="description">Description</label>
+						<input
+							id="description"
+							name="description"
+							placeholder="Enter description"
+						/>
 
-            <label for="status">Status</label>
-            <select id="status" name="status">
-              <option value="Pending">Pending</option>
-              <option value="Completed">Completed</option>
-            </select>
+						<label for="status">Status</label>
+						<select id="status" name="status">
+							<option value="Pending">Pending</option>
+							<option value="Completed">Completed</option>
+						</select>
 
-            <p class="form-error" role="alert"></p>
-            <div class="form-actions">
-              <button type="submit" class="primary">Add task</button>
-              <button type="button" class="secondary" id="cancel-edit" hidden>Cancel</button>
-            </div>
-          </form>
-        </section>
+						<p class="form-error" role="alert"></p>
+						<div class="form-actions">
+							<button type="submit" class="primary">Add task</button>
+							<button type="button" class="secondary" id="cancel-edit" hidden>
+								Cancel
+							</button>
+						</div>
+					</form>
+				</section>
 
-        <section class="counts" id="counts" aria-label="Task counts">
-          <div class="count-card">
-            <span>Total</span>
-            <strong id="total-count">0</strong>
-          </div>
-          <div class="count-card">
-            <span>Pending</span>
-            <strong id="pending-count">0</strong>
-          </div>
-          <div class="count-card">
-            <span>Completed</span>
-            <strong id="completed-count">0</strong>
-          </div>
-        </section>
+				<section class="counts" id="counts" aria-label="Task counts">
+					<div class="count-card">
+						<span>Total</span>
+						<strong id="total-count">0</strong>
+					</div>
+					<div class="count-card">
+						<span>Pending</span>
+						<strong id="pending-count">0</strong>
+					</div>
+					<div class="count-card">
+						<span>Completed</span>
+						<strong id="completed-count">0</strong>
+					</div>
+				</section>
 
-        <section class="filter-panel" aria-label="Task filters">
-          <div class="search-wrap">
-            <span class="search-icon" aria-hidden="true">⌕</span>
-            <input id="search" type="search" placeholder="Search by title" />
-          </div>
-          <select id="status-filter">
-            <option value="All">All statuses</option>
-            <option value="Pending">Pending</option>
-            <option value="Completed">Completed</option>
-          </select>
-          <select id="sort">
-            <option value="Newest">Newest first</option>
-            <option value="Oldest">Oldest first</option>
-            <option value="Title">Title A-Z</option>
-          </select>
-          <button type="button" class="secondary" id="apply-filter">Apply</button>
-        </section>
+				<section class="filter-panel" aria-label="Task filters">
+					<div class="search-wrap">
+						<span class="search-icon" aria-hidden="true">⌕</span>
+						<input id="search" type="search" placeholder="Search by title" />
+					</div>
+					<select id="status-filter">
+						<option value="All">All statuses</option>
+						<option value="Pending">Pending</option>
+						<option value="Completed">Completed</option>
+					</select>
+					<select id="sort">
+						<option value="Newest">Newest first</option>
+						<option value="Oldest">Oldest first</option>
+						<option value="Title">Title A-Z</option>
+					</select>
+					<button type="button" class="secondary" id="apply-filter">
+						Apply
+					</button>
+				</section>
 
-        <section class="bulk-bar">
-          <p class="selection-count" id="selection-count">0 tasks selected</p>
-          <div class="bulk-actions">
-            <button type="button" id="complete-selected">Complete selected</button>
-            <button type="button" id="reopen-selected">Reopen selected</button>
-            <button type="button" id="delete-selected">Delete selected</button>
-          </div>
-        </section>
+				<section class="bulk-bar">
+					<p class="selection-count" id="selection-count">0 tasks selected</p>
+					<div class="bulk-actions">
+						<button type="button" id="complete-selected">
+							Complete selected
+						</button>
+						<button type="button" id="reopen-selected">Reopen selected</button>
+						<button type="button" id="delete-selected">Delete selected</button>
+					</div>
+				</section>
 
-        <p class="table-error" role="alert"></p>
-        <table class="task-table">
-          <thead>
-            <tr>
-              <th class="check-column"><input type="checkbox" id="select-all" /></th>
-              <th>Task</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="task-table-body"></tbody>
-        </table>
-      </main>
-    </div>
-    <script type="module" src="/src/main.js"></script>
-  </body>
+				<p class="table-error" role="alert"></p>
+				<table class="task-table">
+					<thead>
+						<tr>
+							<th class="check-column">
+								<input type="checkbox" id="select-all" />
+							</th>
+							<th>Task</th>
+							<th>Status</th>
+							<th>Actions</th>
+						</tr>
+					</thead>
+					<tbody id="task-table-body"></tbody>
+				</table>
+			</main>
+		</div>
+		<script type="module" src="/src/main.js"></script>
+	</body>
 </html>
