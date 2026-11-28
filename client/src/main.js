@@ -97,7 +97,19 @@ function sortTasks(tasks) {
 	}
 
 	if (sortBy === 'Newest') {
-		return sortedTasks.reverse()
+		return sortedTasks.sort(
+			(first, second) =>
+				new Date(second.createdAt).getTime() -
+				new Date(first.createdAt).getTime()
+		)
+	}
+
+	if (sortBy === 'Oldest') {
+		return sortedTasks.sort(
+			(first, second) =>
+				new Date(first.createdAt).getTime() -
+				new Date(second.createdAt).getTime()
+		)
 	}
 
 	return sortedTasks

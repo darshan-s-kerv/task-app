@@ -29,7 +29,8 @@ export function createTask(title, description = '', status = 'Pending') {
 		id,
 		title: title.trim(),
 		description: description.trim(),
-		status
+		status,
+		createdAt: new Date().toISOString()
 	}
 	tasks.push(task)
 }
