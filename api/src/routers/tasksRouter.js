@@ -10,7 +10,7 @@ import {
 	resetTasks,
 	search,
 	updateTask
-} from '../services/taskService.js'
+} from '#/services/taskService.js'
 
 export const tasksRouter = express.Router()
 

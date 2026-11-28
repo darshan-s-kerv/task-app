@@ -1,5 +1,5 @@
-import { tasks } from '../data/index.js'
-import { ApiError } from '../errors/apiError.js'
+import { tasks } from '#/data/index.js'
+import { ApiError } from '#/errors/apiError.js'
 
 let initialTasks = tasks.map((task) => ({ ...task }))
 
