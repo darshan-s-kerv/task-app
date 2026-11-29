@@ -1,0 +1,6 @@
+packages:
+  - client
+  - api
+
+allowBuilds:
+  esbuild: true

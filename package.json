@@ -1,12 +1,14 @@
 {
+	"name": "task-manager",
 	"scripts": {
-		"dev:api": "pnpm --dir api dev",
-		"dev:add": "pnpm --dir api add",
-		"start:api": "pnpm --dir api start",
+		"dev:api": "pnpm --filter api dev",
+		"dev:add": "pnpm --filter api add",
+		"dev": "pnpm --parallel --recursive dev",
+		"start:api": "pnpm --filter api start",
 		"format": "prettier --write .",
-        "dev:client": "pnpm --dir client dev",
-        "build:client": "pnpm --dir client build",
-        "start:client": "pnpm --dir client start"
+        "dev:client": "pnpm --filter client dev",
+        "build:client": "pnpm --filter client build",
+        "start:client": "pnpm --filter client start"
 	},
 	"devDependencies": {
 		"prettier": "^3.10.1"
