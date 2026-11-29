@@ -6,11 +6,17 @@
 		"dev": "pnpm --parallel --recursive dev",
 		"start:api": "pnpm --filter api start",
 		"format": "prettier --write .",
-        "dev:client": "pnpm --filter client dev",
-        "build:client": "pnpm --filter client build",
-        "start:client": "pnpm --filter client start"
+		"dev:client": "pnpm --filter client dev",
+		"build:client": "pnpm --filter client build",
+		"start:client": "pnpm --filter client start",
+		"prepare": "husky"
 	},
 	"devDependencies": {
+		"husky": "^9.1.7",
+		"lint-staged": "^17.6.3",
 		"prettier": "^3.10.1"
+	},
+	"lint-staged": {
+		"*.{js,ts,json,html,css}": "prettier --write"
 	}
 }
