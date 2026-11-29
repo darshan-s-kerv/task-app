@@ -21,7 +21,8 @@ const elements = {
 	completedCount: document.querySelector('#completed-count'),
 	completeSelected: document.querySelector('#complete-selected'),
 	reopenSelected: document.querySelector('#reopen-selected'),
-	deleteSelected: document.querySelector('#delete-selected')
+	deleteSelected: document.querySelector('#delete-selected'),
+	resetTasks: document.querySelector('#reset-tasks')
 }
 
 let editingTaskId = null
@@ -367,6 +368,27 @@ elements.deleteSelected.addEventListener('click', async () => {
 			body: JSON.stringify({ ids: [...selectedTaskIds] })
 		})
 		selectedTaskIds.clear()
+		await loadTasks()
+	} catch (error) {
+		showError(elements.tableError, error.message)
+	}
+})
+
+elements.resetTasks.addEventListener('click', async () => {
+	if (!confirm('Are you sure you want to reset all tasks?')) return
+
+	showError(elements.tableError)
+	showError(elements.formError)
+
+	try {
+		await request('/reset', { method: 'POST' })
+
+		selectedTaskIds.clear()
+		setFormMode()
+
+		elements.search.value = ''
+		elements.statusFilter.value = 'All'
+
 		await loadTasks()
 	} catch (error) {
 		showError(elements.tableError, error.message)
