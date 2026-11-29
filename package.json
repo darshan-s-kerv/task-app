@@ -2,7 +2,7 @@
 	"name": "task-manager",
 	"scripts": {
 		"dev:api": "pnpm --filter api dev",
-		"dev:add": "pnpm --filter api add",
+		"add:api": "pnpm --filter api add",
 		"dev": "pnpm --parallel --recursive dev",
 		"start:api": "pnpm --filter api start",
 		"format": "prettier --write .",
