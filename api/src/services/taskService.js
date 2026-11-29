@@ -1,7 +1,7 @@
 import { tasks } from '#/data/index.js'
 import { ApiError } from '#/errors/apiError.js'
 
-let initialTasks = tasks.map((task) => ({ ...task }))
+const initialTasks = tasks.map((task) => ({ ...task }))
 
 const validStatuses = new Set(['Pending', 'Completed'])
 
@@ -16,13 +16,33 @@ function validateTask(title, description, status) {
 		throw new ApiError(400, 'Title is required.')
 	}
 	if (typeof description !== 'string' || !description.trim()) {
-		throw new ApiError(400, 'Description must be text.')
+		throw new ApiError(400, 'Description is required')
 	}
 
 	validateStatus(status)
 }
 
-export function createTask(title, description = '', status = 'Pending') {
+function validateIds(ids) {
+	if (!Array.isArray(ids) || ids.length === 0) {
+		throw new ApiError(400, 'At least one task ID is required.')
+	}
+
+	const existingIds = new Set(tasks.map((task) => task.id))
+
+	if (ids.some((id) => !existingIds.has(id))) {
+		throw new ApiError(404, 'One or more tasks were not found.')
+	}
+
+	return new Set(ids)
+}
+
+function validateQuery(query) {
+	if (typeof query !== 'string') {
+		throw new ApiError(400, 'Query must be a string.')
+	}
+}
+
+export function createTask(title, description, status = 'Pending') {
 	validateTask(title, description, status)
 	const id = crypto.randomUUID()
 	const task = {
@@ -33,15 +53,29 @@ export function createTask(title, description = '', status = 'Pending') {
 		createdAt: new Date().toISOString()
 	}
 	tasks.push(task)
+	return task
 }
 
-export function getTasks() {
-	return tasks
-}
+export function getTasks(status, query = '') {
+	if (status && status !== 'All') {
+		validateStatus(status)
+	}
 
-export function getTasksByStatus(statusFilter) {
-	validateStatus(statusFilter)
-	return tasks.filter((task) => task.status === statusFilter)
+	validateQuery(query)
+
+	let results = tasks
+
+	if (status && status !== 'All') {
+		results = results.filter((task) => task.status === status)
+	}
+
+	if (query) {
+		results = results.filter((task) =>
+			search(query, task.title, task.description)
+		)
+	}
+
+	return results
 }
 
 export function getTaskById(id) {
@@ -53,31 +87,60 @@ export function getTaskById(id) {
 	return { task: tasks[taskIndex], index: taskIndex }
 }
 
-export function updateTask(task, title, description, status) {
-	validateTask(title, description, status)
-	task.title = title.trim()
-	task.description = description.trim()
-	task.status = status
+
+export function updateTask(task, updates) {
+	const { title, description, status } = updates
+
+	if (title !== undefined) {
+		if (typeof title !== 'string' || !title.trim()) {
+			throw new ApiError(400, 'Title is required.')
+		}
+
+		task.title = title.trim()
+	}
+
+	if (description !== undefined) {
+		if (typeof description !== 'string' || !description.trim()) {
+			throw new ApiError(400, 'Description is required.')
+		}
+
+		task.description = description.trim()
+	}
+
+	if (status !== undefined) {
+		validateStatus(status)
+		task.status = status
+	}
+
+	return task
 }
 
-export async function deleteTask(index) {
+
+export function deleteTask(index) {
 	tasks.splice(index, 1)
 }
 
-export async function setTaskStatus(ids, status) {
+export function setTaskStatus(ids, status) {
+	const existingIds = validateIds(ids)
+	validateStatus(status)
 	tasks.forEach((task) => {
-		if (ids.includes(task.id)) {
+		if (existingIds.has(task.id)) {
 			task.status = status
 		}
 	})
 }
 
-export function deleteTasks(indexes) {
-	tasks = tasks.filter((_, i) => !indexes.includes(i))
+export function deleteTasks(ids) {
+	const existingIds = validateIds(ids)
+	for (let i = tasks.length - 1; i >= 0; i--) {
+		if (existingIds.has(tasks[i].id)) {
+			deleteTask(i)
+		}
+	}
 }
 
 export function resetTasks() {
-	tasks = initialTasks.map((task) => ({ ...task }))
+	tasks.splice(0, tasks.length, ...initialTasks.map((task) => ({ ...task })))
 }
 
 export function getCounts() {
@@ -89,10 +152,10 @@ export function getCounts() {
 }
 
 export function search(query, title, description = '') {
-	const search = query.trim().toLowerCase()
+	const normalizedQuery = query.trim().toLowerCase()
 	const text = `${title} ${description}`.toLowerCase()
 
-	if (!search) return true
+	if (!normalizedQuery) return true
 
-	return text.split(/\s+/).some((word) => word.startsWith(search))
+	return text.split(/\s+/).some((word) => word.startsWith(normalizedQuery))
 }

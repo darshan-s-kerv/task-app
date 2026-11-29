@@ -186,11 +186,18 @@ async function loadTasks() {
 	showError(elements.tableError)
 	const query = elements.search.value.trim()
 	const status = elements.statusFilter.value
-	const path = query
-		? `/search?query=${encodeURIComponent(query)}`
-		: status !== 'All'
-			? `?status=${encodeURIComponent(status)}`
-			: ''
+	
+	const params = new URLSearchParams()
+
+	if (status !== 'All') {
+		params.set('status', status)
+	}
+
+	if (query) {
+		params.set('query', query)
+	}
+
+	const path = params.size ? `?${params}` : ''
 
 	try {
 		const [tasks, counts] = await Promise.all([
@@ -202,11 +209,7 @@ async function loadTasks() {
 			throw new Error('The task service returned an invalid task list.')
 		}
 
-		const filteredTasks =
-			query && status !== 'All'
-				? tasks.filter((task) => task.status === status)
-				: tasks
-		loadedTasks = filteredTasks
+		loadedTasks = tasks
 		const currentTaskIds = new Set(tasks.map((task) => task.id))
 		for (const id of selectedTaskIds) {
 			if (!currentTaskIds.has(id) && !query && status === 'All') {
@@ -217,7 +220,7 @@ async function loadTasks() {
 		elements.totalCount.textContent = counts.total
 		elements.pendingCount.textContent = counts.pending
 		elements.completedCount.textContent = counts.completed
-		renderTasks(filteredTasks)
+		renderTasks(tasks)
 	} catch (error) {
 		showError(elements.tableError, error.message)
 	}
