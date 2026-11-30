@@ -17,7 +17,7 @@ app.use(express.json())
 app.use(express.urlencoded({ extended: true }))
 app.use(
 	cors({
-		origin: process.env.CORS_ORIGIN_URL
+		origin: process.env.CORS_ORIGIN_URLS?.split(',').map((url) => url.trim())
 	})
 )
 app.use(morgan('dev'))
