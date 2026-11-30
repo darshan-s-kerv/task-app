@@ -3,6 +3,7 @@ import cors from 'cors'
 import { tasksRouter } from './routers/tasksRouter.js'
 import dotenv from 'dotenv'
 import morgan from 'morgan'
+import { pool } from './db/config.js'
 
 dotenv.config()
 
@@ -35,6 +36,19 @@ app.use(errorHandler)
 
 const PORT = process.env.PORT || 3000
 
-app.listen(PORT, () => {
-	console.log(`Server is running on port ${PORT}`)
-})
+async function startServer() {
+	try {
+		await pool.connect().then((client) => client.release())
+
+		console.log('Database connected successfully')
+
+		app.listen(PORT, () => {
+			console.log(`Server is running on port ${PORT}`)
+		})
+	} catch (error) {
+		console.error('Failed to start server:', error)
+		process.exitCode = 1
+	}
+}
+
+startServer()

@@ -1,7 +1,7 @@
-import { tasks } from '#/data/index.js'
 import { ApiError } from '#/errors/apiError.js'
 import { taskStatus } from '@task-manager/shared/constants'
 import type { CreateOrUpdateTask, Task } from '@task-manager/shared/types'
+import * as taskRepository from '#/repositories/taskRepository.js'
 
 const validStatuses = new Set(taskStatus)
 
@@ -22,18 +22,31 @@ function validateTask(task: CreateOrUpdateTask) {
 	validateStatus(task.status)
 }
 
-function validateIds(ids: string[]): Set<string> {
-	if (!Array.isArray(ids) || ids.length === 0) {
-		throw new ApiError(400, 'At least one task ID is required.')
+async function validateIds(ids: unknown): Promise<string[]> {
+	if (
+		!Array.isArray(ids) ||
+		ids.length === 0 ||
+		!ids.every((id) => typeof id === 'string')
+	) {
+		throw new ApiError(400, 'At least one valid task ID is required.')
 	}
 
-	const existingIds = new Set(tasks.map((task) => task.id))
+	const uniqueIds = [...new Set(ids)]
 
-	if (ids.some((id) => !existingIds.has(id))) {
+	const uuidRegex =
+		/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+	if (!uniqueIds.every((id) => uuidRegex.test(id))) {
+		throw new ApiError(400, 'One or more task IDs are invalid.')
+	}
+
+	const existingIds = await taskRepository.getExistingIds(uniqueIds)
+
+	if (existingIds.length !== uniqueIds.length) {
 		throw new ApiError(404, 'One or more tasks were not found.')
 	}
 
-	return new Set(ids)
+	return uniqueIds
 }
 
 function validateQuery(query: string) {
@@ -42,55 +55,43 @@ function validateQuery(query: string) {
 	}
 }
 
-export function createTask(newTask: CreateOrUpdateTask): Task {
+export async function createTask(newTask: CreateOrUpdateTask): Promise<Task> {
 	validateTask(newTask)
-	const id = crypto.randomUUID()
-	const task = {
-		id,
+
+	return await taskRepository.createTask({
 		title: newTask.title.trim(),
 		description: newTask.description.trim(),
-		status: newTask.status,
-		createdAt: new Date().toISOString()
-	}
-	tasks.push(task)
-	return task
+		status: newTask.status
+	})
 }
 
-export function getTasks(status: Task['status'] | 'All', query: string = '') {
-	if (status && status != 'All') {
+export async function getTasks(
+	status: Task['status'] | 'All',
+	query: string = ''
+): Promise<Task[]> {
+	if (status && status !== 'All') {
 		validateStatus(status)
 	}
 
 	validateQuery(query)
 
-	let results: Task[] = tasks
-
-	if (status && status != 'All') {
-		results = results.filter((task) => task.status === status)
-	}
-
-	if (query) {
-		results = results.filter((task) =>
-			search(query, task.title, task.description)
-		)
-	}
-
-	return results
+	return await taskRepository.getTasks(status, query)
 }
 
-export function getTaskById(id: Task['id']) {
-	const taskIndex = tasks.findIndex((task) => task.id === id)
-	if (taskIndex === -1) {
+export async function getTaskById(id: Task['id']): Promise<Task> {
+	const task = await taskRepository.getTaskById(id)
+
+	if (!task) {
 		throw new ApiError(404, `Task with id ${id} not found.`)
 	}
 
-	return { task: tasks[taskIndex], index: taskIndex }
+	return task
 }
 
-export function updateTask(
-	oldTask: Task,
+export async function updateTask(
+	id: Task['id'],
 	updates: Partial<CreateOrUpdateTask>
-) {
+): Promise<Task> {
 	const { title, description, status } = updates
 
 	if (title !== undefined) {
@@ -98,7 +99,7 @@ export function updateTask(
 			throw new ApiError(400, 'Title is required.')
 		}
 
-		oldTask.title = title.trim()
+		updates.title = title.trim()
 	}
 
 	if (description !== undefined) {
@@ -106,46 +107,48 @@ export function updateTask(
 			throw new ApiError(400, 'Description is required.')
 		}
 
-		oldTask.description = description.trim()
+		updates.description = description.trim()
 	}
 
 	if (status !== undefined) {
 		validateStatus(status)
-		oldTask.status = status
 	}
 
-	return oldTask
+	const task = await taskRepository.updateTask(id, updates)
+
+	if (!task) {
+		throw new ApiError(404, `Task with id ${id} not found.`)
+	}
+
+	return task
 }
 
-export function deleteTask(index: number) {
-	tasks.splice(index, 1)
+export async function deleteTask(id: Task['id']): Promise<void> {
+	const deleted = await taskRepository.deleteTask(id)
+
+	if (!deleted) {
+		throw new ApiError(404, `Task with id ${id} not found.`)
+	}
 }
 
-export function setTaskStatus(ids: string[], status: Task['status']) {
-	const existingIds = validateIds(ids)
+export async function setTaskStatus(
+	ids: string[],
+	status: Task['status']
+): Promise<void> {
 	validateStatus(status)
-	tasks.forEach((task) => {
-		if (existingIds.has(task.id)) {
-			task.status = status
-		}
-	})
+	validateIds(ids)
+
+	await taskRepository.setTaskStatus(ids, status)
 }
 
-export function deleteTasks(ids: string[]) {
-	const existingIds = validateIds(ids)
-	for (let i = tasks.length - 1; i >= 0; i--) {
-		if (existingIds.has(tasks[i]!.id)) {
-			deleteTask(i)
-		}
-	}
+export async function deleteTasks(ids: string[]): Promise<void> {
+	validateIds(ids)
+
+	await taskRepository.deleteTasks(ids)
 }
 
-export function getCounts() {
-	return {
-		total: tasks.length,
-		pending: tasks.filter((task) => task.status === 'Pending').length,
-		completed: tasks.filter((task) => task.status === 'Completed').length
-	}
+export async function getCounts() {
+	return await taskRepository.getCounts()
 }
 
 export function search(query: string, title: string, description: string = '') {

@@ -17,6 +17,8 @@
 		"prestart": "pnpm build",
 		"predev": "pnpm build:shared",
 		"predev:client": "pnpm build:shared",
+		"prestart:client": "pnpm build:shared && pnpm build:client",
+		"prestart:api": "pnpm build:shared && pnpm build:api",
 		"predev:api": "pnpm build:shared",
 		"start": "pnpm --recursive start"
 	},
