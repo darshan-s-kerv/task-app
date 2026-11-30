@@ -7,7 +7,6 @@ import {
 	getCounts,
 	getTaskById,
 	getTasks,
-	resetTasks,
 	setTaskStatus,
 	updateTask
 } from '#/services/taskService.js'
@@ -18,11 +17,6 @@ export const tasksRouter: Router = express.Router()
 tasksRouter.get('/', (req, res) => {
 	const { status, query = '' } = req.query
 	res.json(getTasks(status as TaskStatus, query as string))
-})
-
-tasksRouter.post('/reset', (_req, res) => {
-	resetTasks()
-	res.json({ message: 'Tasks reset' })
 })
 
 tasksRouter.get('/count', (_req, res) => {

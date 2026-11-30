@@ -3,8 +3,6 @@ import { ApiError } from '#/errors/apiError.js'
 import { taskStatus } from '@task-manager/shared/constants'
 import type { CreateOrUpdateTask, Task } from '@task-manager/shared/types'
 
-const initialTasks: Task[] = tasks.map((task) => ({ ...task }))
-
 const validStatuses = new Set(taskStatus)
 
 function validateStatus(status: Task['status']) {
@@ -140,10 +138,6 @@ export function deleteTasks(ids: string[]) {
 			deleteTask(i)
 		}
 	}
-}
-
-export function resetTasks() {
-	tasks.splice(0, tasks.length, ...initialTasks.map((task) => ({ ...task })))
 }
 
 export function getCounts() {
