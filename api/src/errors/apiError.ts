@@ -1,9 +1,11 @@
 export class ApiError extends Error {
-	constructor(statusCode, message) {
+	constructor(
+		public statusCode: number,
+		message: string
+	) {
 		super(message)
 
 		this.name = 'ApiError'
-		this.statusCode = statusCode
 
 		Error.captureStackTrace?.(this, ApiError)
 	}

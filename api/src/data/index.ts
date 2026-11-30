@@ -1,4 +1,6 @@
-export const tasks = [
+import type { Task } from '@task-manager/shared/types'
+
+export const tasks: Task[] = [
 	{
 		id: '1',
 		title: 'Learn JavaScript',

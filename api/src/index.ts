@@ -1,4 +1,4 @@
-import express from 'express'
+import express, { type ErrorRequestHandler } from 'express'
 import cors from 'cors'
 import { tasksRouter } from './routers/tasksRouter.js'
 import dotenv from 'dotenv'
@@ -23,13 +23,15 @@ app.use(morgan('dev'))
 
 app.use('/api/tasks', tasksRouter)
 
-app.use((err, _req, res, _next) => {
+const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 	const statusCode = err.statusCode || 500
 
 	res.status(statusCode).json({
 		message: err.message || 'Internal Server Error'
 	})
-})
+}
+
+app.use(errorHandler)
 
 const PORT = process.env.PORT || 3000
 

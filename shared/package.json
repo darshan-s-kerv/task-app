@@ -1,0 +1,28 @@
+{
+	"name": "@task-manager/shared",
+	"version": "1.0.0",
+	"description": "",
+	"imports": {
+		"#/*": "./src/*"
+	},
+	"exports": {
+		"./types": {
+			"types": "./dist/types/index.d.ts",
+			"import": "./dist/types/index.js"
+		},
+		"./constants": {
+			"types": "./dist/constants/index.d.ts",
+			"import": "./dist/constants/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsc"
+	},
+	"keywords": [],
+	"author": "",
+	"license": "ISC",
+	"type": "module",
+	"devDependencies": {
+		"typescript": "catalog:"
+	}
+}

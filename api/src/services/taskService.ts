@@ -1,28 +1,30 @@
 import { tasks } from '#/data/index.js'
 import { ApiError } from '#/errors/apiError.js'
+import { taskStatus } from '@task-manager/shared/constants'
+import type { CreateOrUpdateTask, Task } from '@task-manager/shared/types'
 
-const initialTasks = tasks.map((task) => ({ ...task }))
+const initialTasks: Task[] = tasks.map((task) => ({ ...task }))
 
-const validStatuses = new Set(['Pending', 'Completed'])
+const validStatuses = new Set(taskStatus)
 
-function validateStatus(status) {
+function validateStatus(status: Task['status']) {
 	if (!validStatuses.has(status)) {
 		throw new ApiError(400, 'Status must be Pending or Completed.')
 	}
 }
 
-function validateTask(title, description, status) {
-	if (typeof title !== 'string' || !title.trim()) {
+function validateTask(task: CreateOrUpdateTask) {
+	if (typeof task.title !== 'string' || !task.title.trim()) {
 		throw new ApiError(400, 'Title is required.')
 	}
-	if (typeof description !== 'string' || !description.trim()) {
+	if (typeof task.description !== 'string' || !task.description.trim()) {
 		throw new ApiError(400, 'Description is required')
 	}
 
-	validateStatus(status)
+	validateStatus(task.status)
 }
 
-function validateIds(ids) {
+function validateIds(ids: string[]): Set<string> {
 	if (!Array.isArray(ids) || ids.length === 0) {
 		throw new ApiError(400, 'At least one task ID is required.')
 	}
@@ -36,36 +38,36 @@ function validateIds(ids) {
 	return new Set(ids)
 }
 
-function validateQuery(query) {
+function validateQuery(query: string) {
 	if (typeof query !== 'string') {
 		throw new ApiError(400, 'Query must be a string.')
 	}
 }
 
-export function createTask(title, description, status = 'Pending') {
-	validateTask(title, description, status)
+export function createTask(newTask: CreateOrUpdateTask): Task {
+	validateTask(newTask)
 	const id = crypto.randomUUID()
 	const task = {
 		id,
-		title: title.trim(),
-		description: description.trim(),
-		status,
+		title: newTask.title.trim(),
+		description: newTask.description.trim(),
+		status: newTask.status,
 		createdAt: new Date().toISOString()
 	}
 	tasks.push(task)
 	return task
 }
 
-export function getTasks(status, query = '') {
-	if (status && status !== 'All') {
+export function getTasks(status: Task['status'] | 'All', query: string = '') {
+	if (status && status != 'All') {
 		validateStatus(status)
 	}
 
 	validateQuery(query)
 
-	let results = tasks
+	let results: Task[] = tasks
 
-	if (status && status !== 'All') {
+	if (status && status != 'All') {
 		results = results.filter((task) => task.status === status)
 	}
 
@@ -78,7 +80,7 @@ export function getTasks(status, query = '') {
 	return results
 }
 
-export function getTaskById(id) {
+export function getTaskById(id: Task['id']) {
 	const taskIndex = tasks.findIndex((task) => task.id === id)
 	if (taskIndex === -1) {
 		throw new ApiError(404, `Task with id ${id} not found.`)
@@ -87,8 +89,10 @@ export function getTaskById(id) {
 	return { task: tasks[taskIndex], index: taskIndex }
 }
 
-
-export function updateTask(task, updates) {
+export function updateTask(
+	oldTask: Task,
+	updates: Partial<CreateOrUpdateTask>
+) {
 	const { title, description, status } = updates
 
 	if (title !== undefined) {
@@ -96,7 +100,7 @@ export function updateTask(task, updates) {
 			throw new ApiError(400, 'Title is required.')
 		}
 
-		task.title = title.trim()
+		oldTask.title = title.trim()
 	}
 
 	if (description !== undefined) {
@@ -104,23 +108,22 @@ export function updateTask(task, updates) {
 			throw new ApiError(400, 'Description is required.')
 		}
 
-		task.description = description.trim()
+		oldTask.description = description.trim()
 	}
 
 	if (status !== undefined) {
 		validateStatus(status)
-		task.status = status
+		oldTask.status = status
 	}
 
-	return task
+	return oldTask
 }
 
-
-export function deleteTask(index) {
+export function deleteTask(index: number) {
 	tasks.splice(index, 1)
 }
 
-export function setTaskStatus(ids, status) {
+export function setTaskStatus(ids: string[], status: Task['status']) {
 	const existingIds = validateIds(ids)
 	validateStatus(status)
 	tasks.forEach((task) => {
@@ -130,10 +133,10 @@ export function setTaskStatus(ids, status) {
 	})
 }
 
-export function deleteTasks(ids) {
+export function deleteTasks(ids: string[]) {
 	const existingIds = validateIds(ids)
 	for (let i = tasks.length - 1; i >= 0; i--) {
-		if (existingIds.has(tasks[i].id)) {
+		if (existingIds.has(tasks[i]!.id)) {
 			deleteTask(i)
 		}
 	}
@@ -151,7 +154,7 @@ export function getCounts() {
 	}
 }
 
-export function search(query, title, description = '') {
+export function search(query: string, title: string, description: string = '') {
 	const normalizedQuery = query.trim().toLowerCase()
 	const text = `${title} ${description}`.toLowerCase()
 

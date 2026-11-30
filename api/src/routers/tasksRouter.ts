@@ -1,4 +1,4 @@
-import express from 'express'
+import express, { Router } from 'express'
 
 import {
 	createTask,
@@ -11,12 +11,13 @@ import {
 	setTaskStatus,
 	updateTask
 } from '#/services/taskService.js'
+import type { TaskStatus } from '@task-manager/shared/types'
 
-export const tasksRouter = express.Router()
+export const tasksRouter: Router = express.Router()
 
 tasksRouter.get('/', (req, res) => {
-    const { status, query = '' } = req.query
-    res.json(getTasks(status, query))
+	const { status, query = '' } = req.query
+	res.json(getTasks(status as TaskStatus, query as string))
 })
 
 tasksRouter.post('/reset', (_req, res) => {
@@ -29,11 +30,11 @@ tasksRouter.get('/count', (_req, res) => {
 })
 
 tasksRouter.post('/', (req, res) => {
-    const { title, description, status } = req.body
+	const { title, description, status } = req.body
 
-    const task = createTask(title, description, status)
+	const task = createTask({ title, description, status })
 
-    return res.status(201).json(task)
+	return res.status(201).json(task)
 })
 
 tasksRouter.patch('/bulk-status', (req, res) => {
@@ -44,16 +45,14 @@ tasksRouter.patch('/bulk-status', (req, res) => {
 	res.json({ message: 'Tasks updated' })
 })
 
-
 tasksRouter.patch('/:id', (req, res) => {
 	const taskId = req.params.id
 	const { task } = getTaskById(taskId)
 
-	const updatedTask = updateTask(task, req.body)
+	const updatedTask = updateTask(task!, req.body)
 
 	res.json(updatedTask)
 })
-
 
 tasksRouter.delete('/bulk', (req, res) => {
 	const { ids } = req.body

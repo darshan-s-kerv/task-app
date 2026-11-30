@@ -1,37 +1,60 @@
+import type { Task, TaskStatus } from '@task-manager/shared/types'
+
 const API_URL = `${import.meta.env.VITE_API_URL}/api/tasks`
 
-const elements = {
-	form: document.querySelector('#task-form'),
-	formHeading: document.querySelector('#form-heading'),
-	title: document.querySelector('#title'),
-	description: document.querySelector('#description'),
-	status: document.querySelector('#status'),
-	formError: document.querySelector('.form-error'),
-	cancelEdit: document.querySelector('#cancel-edit'),
-	search: document.querySelector('#search'),
-	statusFilter: document.querySelector('#status-filter'),
-	sort: document.querySelector('#sort'),
-	applyFilter: document.querySelector('#apply-filter'),
-	tableBody: document.querySelector('#task-table-body'),
-	tableError: document.querySelector('.table-error'),
-	selectAll: document.querySelector('#select-all'),
-	selectionCount: document.querySelector('#selection-count'),
-	totalCount: document.querySelector('#total-count'),
-	pendingCount: document.querySelector('#pending-count'),
-	completedCount: document.querySelector('#completed-count'),
-	completeSelected: document.querySelector('#complete-selected'),
-	reopenSelected: document.querySelector('#reopen-selected'),
-	deleteSelected: document.querySelector('#delete-selected'),
-	resetTasks: document.querySelector('#reset-tasks')
+function getElement<T extends HTMLElement>(selector: string): T {
+	const element = document.querySelector<T>(selector)
+	if (!element) throw new Error(`Missing required element: ${selector}`)
+	return element
 }
 
-let editingTaskId = null
-let loadedTasks = []
-let visibleTasks = []
-const selectedTaskIds = new Set()
+const elements = {
+	form: getElement<HTMLFormElement>('#task-form'),
+	formHeading: getElement<HTMLElement>('#form-heading'),
+	title: getElement<HTMLInputElement>('#title'),
+	description: getElement<HTMLInputElement>('#description'),
+	status: getElement<HTMLSelectElement>('#status'),
+	formError: getElement<HTMLElement>('.form-error'),
+	cancelEdit: getElement<HTMLButtonElement>('#cancel-edit'),
+	search: getElement<HTMLInputElement>('#search'),
+	statusFilter: getElement<HTMLSelectElement>('#status-filter'),
+	sort: getElement<HTMLSelectElement>('#sort'),
+	applyFilter: getElement<HTMLButtonElement>('#apply-filter'),
+	tableBody: getElement<HTMLTableSectionElement>('#task-table-body'),
+	tableError: getElement<HTMLElement>('.table-error'),
+	selectAll: getElement<HTMLInputElement>('#select-all'),
+	selectionCount: getElement<HTMLElement>('#selection-count'),
+	totalCount: getElement<HTMLElement>('#total-count'),
+	pendingCount: getElement<HTMLElement>('#pending-count'),
+	completedCount: getElement<HTMLElement>('#completed-count'),
+	completeSelected: getElement<HTMLButtonElement>('#complete-selected'),
+	reopenSelected: getElement<HTMLButtonElement>('#reopen-selected'),
+	deleteSelected: getElement<HTMLButtonElement>('#delete-selected'),
+	resetTasks: getElement<HTMLButtonElement>('#reset-tasks')
+}
 
-async function request(path = '', options = {}) {
-	let response
+let editingTaskId: string | null = null
+let loadedTasks: Task[] = []
+let visibleTasks: Task[] = []
+const selectedTaskIds: Set<string> = new Set()
+
+interface TaskCounts {
+	total: number
+	pending: number
+	completed: number
+}
+
+function getErrorMessage(error: unknown): string {
+	return error instanceof Error
+		? error.message
+		: 'An unexpected error occurred.'
+}
+
+async function request<T = unknown>(
+	path = '',
+	options: RequestInit = {}
+): Promise<T> {
+	let response: Response
 
 	try {
 		response = await fetch(`${API_URL}${path}`, {
@@ -45,7 +68,10 @@ async function request(path = '', options = {}) {
 		throw new Error('Unable to connect to the task service. Please try again.')
 	}
 
-	const result = await response.json().catch(() => ({}))
+	const result = (await response.json().catch(() => ({}))) as T & {
+		message?: string
+	}
+
 	if (!response.ok) {
 		throw new Error(result.message || `Request failed (${response.status}).`)
 	}
@@ -53,16 +79,18 @@ async function request(path = '', options = {}) {
 	return result
 }
 
-function showError(element, message = '') {
+function showError(element: HTMLElement, message = '') {
 	element.textContent = message
 }
 
-function setFormMode(task = null) {
+function setFormMode(task: Task | null = null) {
 	editingTaskId = task?.id ?? null
 	elements.formHeading.textContent = task ? 'Edit task' : 'Add task'
-	elements.form.querySelector('button[type="submit"]').textContent = task
-		? 'Save changes'
-		: 'Add task'
+	const submitButton = elements.form.querySelector<HTMLButtonElement>(
+		'button[type="submit"]'
+	)
+	if (!submitButton) throw new Error('Missing task form submit button.')
+	submitButton.textContent = task ? 'Save changes' : 'Add task'
 	elements.cancelEdit.hidden = !task
 
 	if (task) {
@@ -87,7 +115,7 @@ function updateSelectionSummary() {
 		visibleSelectedCount > 0 && visibleSelectedCount < visibleTasks.length
 }
 
-function sortTasks(tasks) {
+function sortTasks(tasks: Task[]): Task[] {
 	const sortBy = elements.sort.value
 	const sortedTasks = [...tasks]
 
@@ -116,7 +144,7 @@ function sortTasks(tasks) {
 	return sortedTasks
 }
 
-function renderTasks(tasks) {
+function renderTasks(tasks: Task[]) {
 	visibleTasks = sortTasks(tasks)
 	elements.tableBody.replaceChildren()
 
@@ -187,7 +215,7 @@ async function loadTasks() {
 	showError(elements.tableError)
 	const query = elements.search.value.trim()
 	const status = elements.statusFilter.value
-	
+
 	const params = new URLSearchParams()
 
 	if (status !== 'All') {
@@ -202,8 +230,8 @@ async function loadTasks() {
 
 	try {
 		const [tasks, counts] = await Promise.all([
-			request(path),
-			request('/count')
+			request<Task[]>(path),
+			request<TaskCounts>('/count')
 		])
 
 		if (!Array.isArray(tasks)) {
@@ -218,12 +246,12 @@ async function loadTasks() {
 			}
 		}
 
-		elements.totalCount.textContent = counts.total
-		elements.pendingCount.textContent = counts.pending
-		elements.completedCount.textContent = counts.completed
+		elements.totalCount.textContent = String(counts.total)
+		elements.pendingCount.textContent = String(counts.pending)
+		elements.completedCount.textContent = String(counts.completed)
 		renderTasks(tasks)
 	} catch (error) {
-		showError(elements.tableError, error.message)
+		showError(elements.tableError, getErrorMessage(error))
 	}
 }
 
@@ -233,7 +261,7 @@ elements.form.addEventListener('submit', async (event) => {
 
 	const title = elements.title.value.trim()
 	const description = elements.description.value.trim()
-	const status = elements.status.value
+	const status = elements.status.value as TaskStatus
 
 	if (!title) {
 		showError(elements.formError, 'Title is required.')
@@ -263,7 +291,7 @@ elements.form.addEventListener('submit', async (event) => {
 		setFormMode()
 		await loadTasks()
 	} catch (error) {
-		showError(elements.formError, error.message)
+		showError(elements.formError, getErrorMessage(error))
 	}
 })
 
@@ -284,12 +312,14 @@ elements.sort.addEventListener('change', () => {
 })
 
 elements.tableBody.addEventListener('change', (event) => {
-	if (!event.target.matches('.task-select')) return
+	const target = event.target
+	if (!(target instanceof HTMLInputElement) || !target.matches('.task-select'))
+		return
 
-	if (event.target.checked) {
-		selectedTaskIds.add(event.target.dataset.id)
+	if (target.checked) {
+		if (target.dataset.id) selectedTaskIds.add(target.dataset.id)
 	} else {
-		selectedTaskIds.delete(event.target.dataset.id)
+		if (target.dataset.id) selectedTaskIds.delete(target.dataset.id)
 	}
 	updateSelectionSummary()
 })
@@ -306,7 +336,9 @@ elements.selectAll.addEventListener('change', () => {
 })
 
 elements.tableBody.addEventListener('click', async (event) => {
-	const button = event.target.closest('button[data-action]')
+	const target = event.target
+	if (!(target instanceof Element)) return
+	const button = target.closest<HTMLButtonElement>('button[data-action]')
 	if (!button) return
 
 	const task = visibleTasks.find((item) => item.id === button.dataset.id)
@@ -326,11 +358,11 @@ elements.tableBody.addEventListener('click', async (event) => {
 		if (editingTaskId === task.id) setFormMode()
 		await loadTasks()
 	} catch (error) {
-		showError(elements.tableError, error.message)
+		showError(elements.tableError, getErrorMessage(error))
 	}
 })
 
-async function updateSelectedTasks(status) {
+async function updateSelectedTasks(status: TaskStatus) {
 	if (selectedTaskIds.size === 0) {
 		showError(elements.tableError, 'Select at least one task first.')
 		return
@@ -345,7 +377,7 @@ async function updateSelectedTasks(status) {
 		selectedTaskIds.clear()
 		await loadTasks()
 	} catch (error) {
-		showError(elements.tableError, error.message)
+		showError(elements.tableError, getErrorMessage(error))
 	}
 }
 
@@ -370,7 +402,7 @@ elements.deleteSelected.addEventListener('click', async () => {
 		selectedTaskIds.clear()
 		await loadTasks()
 	} catch (error) {
-		showError(elements.tableError, error.message)
+		showError(elements.tableError, getErrorMessage(error))
 	}
 })
 
@@ -391,7 +423,7 @@ elements.resetTasks.addEventListener('click', async () => {
 
 		await loadTasks()
 	} catch (error) {
-		showError(elements.tableError, error.message)
+		showError(elements.tableError, getErrorMessage(error))
 	}
 })
 

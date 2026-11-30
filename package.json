@@ -2,14 +2,20 @@
 	"name": "task-manager",
 	"scripts": {
 		"dev:api": "pnpm --filter api dev",
-		"add:api": "pnpm --filter api add",
+		"dev:client": "pnpm --filter client dev",
 		"dev": "pnpm --parallel --recursive dev",
+		"add:api": "pnpm --filter api add",
+		"add:client": "pnpm --filter client add",
+		"build:client": "pnpm --filter client build",
+		"build:api": "pnpm --filter api build",
+		"build:shared": "pnpm --filter shared build",
+		"start:client": "pnpm --filter client start",
 		"start:api": "pnpm --filter api start",
 		"format": "prettier --write .",
-		"dev:client": "pnpm --filter client dev",
-		"build:client": "pnpm --filter client build",
-		"start:client": "pnpm --filter client start",
-		"prepare": "husky"
+		"prepare": "husky",
+		"build": "pnpm --recursive build",
+		"prestart": "pnpm build",
+		"start": "pnpm --recursive start"
 	},
 	"devDependencies": {
 		"husky": "^9.1.7",
