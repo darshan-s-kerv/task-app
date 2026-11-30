@@ -4,10 +4,7 @@
 	"description": "",
 	"main": "index.js",
 	"imports": {
-		"#/*": {
-			"development": "./src/*",
-			"default": "./dist/*"
-		}
+		"#/*": "./dist/*"
 	},
 	"scripts": {
 		"dev": "tsx watch --watch src src/index.ts",
