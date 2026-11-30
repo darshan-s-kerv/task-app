@@ -15,6 +15,9 @@
 		"prepare": "husky",
 		"build": "pnpm --recursive build",
 		"prestart": "pnpm build",
+		"predev": "pnpm build:shared",
+		"predev:client": "pnpm build:shared",
+		"predev:api": "pnpm build:shared",
 		"start": "pnpm --recursive start"
 	},
 	"devDependencies": {
