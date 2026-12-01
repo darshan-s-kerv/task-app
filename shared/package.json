@@ -16,7 +16,8 @@
 		}
 	},
 	"scripts": {
-		"build": "tsc"
+		"build": "tsc",
+		"dev": "tsc --watch --preserveWatchOutput"
 	},
 	"keywords": [],
 	"author": "",

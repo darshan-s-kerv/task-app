@@ -7,7 +7,7 @@
 		"#/*": "./dist/*"
 	},
 	"scripts": {
-		"dev": "tsx watch --watch src src/index.ts",
+		"dev": "tsx watch --watch src --watch ../shared/dist src/index.ts",
 		"build": "tsc",
 		"start": "node dist/index.js",
 		"typecheck": "tsc --noEmit",
