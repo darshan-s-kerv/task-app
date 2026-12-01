@@ -1,4 +1,8 @@
-import type { Task, TaskStatus } from '@task-manager/shared/types'
+import type {
+	Task,
+	TaskCountByStatus,
+	TaskStatus
+} from '@task-manager/shared/types'
 
 const API_URL = `${import.meta.env.VITE_API_URL}/api/tasks`
 
@@ -36,12 +40,6 @@ let editingTaskId: string | null = null
 let loadedTasks: Task[] = []
 let visibleTasks: Task[] = []
 const selectedTaskIds: Set<string> = new Set()
-
-interface TaskCounts {
-	total: number
-	pending: number
-	completed: number
-}
 
 function getErrorMessage(error: unknown): string {
 	return error instanceof Error
@@ -230,7 +228,7 @@ async function loadTasks() {
 	try {
 		const [tasks, counts] = await Promise.all([
 			request<Task[]>(path),
-			request<TaskCounts>('/count')
+			request<TaskCountByStatus>('/count')
 		])
 
 		if (!Array.isArray(tasks)) {
@@ -245,9 +243,11 @@ async function loadTasks() {
 			}
 		}
 
-		elements.totalCount.textContent = String(counts.total)
-		elements.pendingCount.textContent = String(counts.pending)
-		elements.completedCount.textContent = String(counts.completed)
+		elements.totalCount.textContent = String(
+			counts['Pending'] + counts['Completed']
+		)
+		elements.pendingCount.textContent = String(counts['Pending'])
+		elements.completedCount.textContent = String(counts['Completed'])
 		renderTasks(tasks)
 	} catch (error) {
 		showError(elements.tableError, getErrorMessage(error))

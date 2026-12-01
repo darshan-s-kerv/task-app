@@ -3,7 +3,7 @@
 	"scripts": {
 		"dev:api": "pnpm --filter api dev",
 		"dev:client": "pnpm --filter client dev",
-		"dev": "pnpm --parallel --recursive dev",
+		"dev": "pnpm --recursive dev",
 		"add:api": "pnpm --filter api add",
 		"add:client": "pnpm --filter client add",
 		"build:client": "pnpm --filter client build",

@@ -1,7 +1,7 @@
 packages:
-  - client
-  - api
   - shared
+  - api
+  - client
 
 allowBuilds:
   esbuild: true

@@ -1,61 +1,16 @@
 import { ApiError } from '#/errors/apiError.js'
-import { taskStatus } from '@task-manager/shared/constants'
-import type { CreateOrUpdateTask, Task } from '@task-manager/shared/types'
+import type { CreateTask, Task, UpdateTask } from '@task-manager/shared/types'
 import * as taskRepository from '#/repositories/taskRepository.js'
+import {
+	validateDescription,
+	validateIds,
+	validateQuery,
+	validateStatus,
+	validateTask,
+	validateTitle
+} from './validations.js'
 
-const validStatuses = new Set(taskStatus)
-
-function validateStatus(status: Task['status']) {
-	if (!validStatuses.has(status)) {
-		throw new ApiError(400, 'Status must be Pending or Completed.')
-	}
-}
-
-function validateTask(task: CreateOrUpdateTask) {
-	if (typeof task.title !== 'string' || !task.title.trim()) {
-		throw new ApiError(400, 'Title is required.')
-	}
-	if (typeof task.description !== 'string' || !task.description.trim()) {
-		throw new ApiError(400, 'Description is required')
-	}
-
-	validateStatus(task.status)
-}
-
-async function validateIds(ids: unknown): Promise<string[]> {
-	if (
-		!Array.isArray(ids) ||
-		ids.length === 0 ||
-		!ids.every((id) => typeof id === 'string')
-	) {
-		throw new ApiError(400, 'At least one valid task ID is required.')
-	}
-
-	const uniqueIds = [...new Set(ids)]
-
-	const uuidRegex =
-		/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-	if (!uniqueIds.every((id) => uuidRegex.test(id))) {
-		throw new ApiError(400, 'One or more task IDs are invalid.')
-	}
-
-	const existingIds = await taskRepository.getExistingIds(uniqueIds)
-
-	if (existingIds.length !== uniqueIds.length) {
-		throw new ApiError(404, 'One or more tasks were not found.')
-	}
-
-	return uniqueIds
-}
-
-function validateQuery(query: string) {
-	if (typeof query !== 'string') {
-		throw new ApiError(400, 'Query must be a string.')
-	}
-}
-
-export async function createTask(newTask: CreateOrUpdateTask): Promise<Task> {
+export async function createTask(newTask: CreateTask): Promise<Task> {
 	validateTask(newTask)
 
 	return await taskRepository.createTask({
@@ -90,23 +45,17 @@ export async function getTaskById(id: Task['id']): Promise<Task> {
 
 export async function updateTask(
 	id: Task['id'],
-	updates: Partial<CreateOrUpdateTask>
+	updates: UpdateTask
 ): Promise<Task> {
 	const { title, description, status } = updates
 
 	if (title !== undefined) {
-		if (typeof title !== 'string' || !title.trim()) {
-			throw new ApiError(400, 'Title is required.')
-		}
-
+		validateTitle(title)
 		updates.title = title.trim()
 	}
 
 	if (description !== undefined) {
-		if (typeof description !== 'string' || !description.trim()) {
-			throw new ApiError(400, 'Description is required.')
-		}
-
+		validateDescription(description)
 		updates.description = description.trim()
 	}
 
@@ -137,13 +86,11 @@ export async function setTaskStatus(
 ): Promise<void> {
 	validateStatus(status)
 	validateIds(ids)
-
 	await taskRepository.setTaskStatus(ids, status)
 }
 
 export async function deleteTasks(ids: string[]): Promise<void> {
 	validateIds(ids)
-
 	await taskRepository.deleteTasks(ids)
 }
 

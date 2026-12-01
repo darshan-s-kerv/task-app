@@ -1,7 +1,12 @@
-import type { Task, CreateOrUpdateTask } from '@task-manager/shared/types'
+import type {
+	Task,
+	CreateTask,
+	UpdateTask,
+	TaskCountByStatus
+} from '@task-manager/shared/types'
 import { pool } from '#/db/config.js'
 
-export async function createTask(task: CreateOrUpdateTask): Promise<Task> {
+export async function createTask(task: CreateTask): Promise<Task> {
 	const { rows } = await pool.query(
 		`INSERT INTO tasks (title, description, status)
 		 VALUES ($1, $2, $3)
@@ -56,7 +61,7 @@ export async function getTaskById(id: Task['id']): Promise<Task | undefined> {
 
 export async function updateTask(
 	id: Task['id'],
-	updates: Partial<CreateOrUpdateTask>
+	updates: Partial<UpdateTask>
 ): Promise<Task | undefined> {
 	const columns: Record<string, unknown> = {
 		title: updates.title,
@@ -110,19 +115,17 @@ export async function deleteTasks(ids: Task['id'][]): Promise<void> {
 	await pool.query('DELETE FROM tasks WHERE id = ANY($1::uuid[])', [ids])
 }
 
-export async function getCounts() {
+export async function getCounts(): Promise<TaskCountByStatus> {
 	const { rows } = await pool.query(`
 		SELECT
-			COUNT(*)::int AS total,
-			COUNT(*) FILTER (WHERE status = 'Pending')::int AS pending,
-			COUNT(*) FILTER (WHERE status = 'Completed')::int AS completed
+			COUNT(*) FILTER (WHERE status = 'Pending')::int AS "Pending",
+			COUNT(*) FILTER (WHERE status = 'Completed')::int AS "Completed"
 		FROM tasks
 	`)
 
 	return rows[0] as {
-		total: number
-		pending: number
-		completed: number
+		Pending: number
+		Completed: number
 	}
 }
 
