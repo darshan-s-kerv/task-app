@@ -32,7 +32,8 @@ jobs:
                const coredemo = require('@actions/core')
                return await coredemo.getIDToken()
            result-encoding: string
-            - uses: pnpm/action-setup@v4
+
+      - uses: pnpm/action-setup@v4
         with:
           version: 10
 
